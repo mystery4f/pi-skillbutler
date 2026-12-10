@@ -5,6 +5,7 @@
  * @author mystery4f <40482524+mystery4f@users.noreply.github.com>
  */
 
+import { symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { scanSkills } from "../../src/skills/inventory.js";
@@ -58,5 +59,36 @@ describe("scanSkills", () => {
     expect(alpha?.shadowedSkillFile?.endsWith(join("alpha", "SKILL.md"))).toBe(true);
     expect(inventory.skills.some((skill) => skill.name === "gamma")).toBe(true);
     expect(inventory.skills).toHaveLength(3);
+  });
+});
+
+describe("scanSkills over links", () => {
+  let library = "";
+  let links = "";
+
+  beforeAll(async () => {
+    library = await tempDir("skillbutler-library-");
+    links = await tempDir("skillbutler-links-");
+    await writeFileIn(library, "delta/SKILL.md", "---\nname: delta\n---\n");
+    await writeFileIn(library, "undocumented/README.md", "no SKILL.md here\n");
+    await writeFileIn(library, "gone/SKILL.md", "---\nname: gone\n---\n");
+    const linkType = process.platform === "win32" ? "junction" : "dir";
+    await symlink(join(library, "delta"), join(links, "delta"), linkType);
+    await symlink(join(library, "undocumented"), join(links, "undocumented"), linkType);
+    await symlink(join(library, "gone"), join(links, "gone"), linkType);
+    // Removing the target is the one broken link an operator produces by hand; it
+    // must read as "not a skill", never as a crash.
+    await removeDir(join(library, "gone"));
+  });
+
+  afterAll(async () => {
+    await removeDir(links);
+    await removeDir(library);
+  });
+
+  it("takes a linked directory as a skill and skips a dangling link", async () => {
+    const inventory = await scanSkills([links]);
+    expect(inventory.skills.map((skill) => skill.name)).toEqual(["delta"]);
+    expect(inventory.roots[0]).toEqual({ root: links, present: true, count: 1 });
   });
 });

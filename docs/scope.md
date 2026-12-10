@@ -7,6 +7,7 @@
 | 能力 | 边界 |
 | --- | --- |
 | 托管根扫描 | 只扫 `~/.agents/skills` 与 `~/.pi/agent/skills`，不读配置；产出名称、描述、路径、是否模型可调用 |
+| 链接技能 | 目录项是符号链接或 Windows junction 时，`stat` 确认目标为目录后照常入册；坏链、指向文件的链接跳过且不报错（ADR-0012） |
 | 偏好读写 | 用户级 `~/.pi/agent/skillbutler.yml` 加项目级 `.pi/skillbutler.yml`，稀疏条目，键为 skill 名 |
 | 偏好字段 | `hidden`、`weight`、`language`、`style`，只写与默认不同的 |
 | 偏好层 | 每轮请求前改写系统提示的 skill 清单：过滤、排序、改写描述；不换整段 `systemPrompt` |
@@ -51,3 +52,4 @@
 - `$` 补全中，译文表有 `skill:<name>` 键的条目显示中文，无键的显示原文；译文文件不存在时全部原文且不报错。
 - 偏好文件写坏时插件不崩，给出一条能定位到文件名与字段的诊断。
 - 使用统计在重启后仍在，`skillbutler_status` 能返回计数与最近一次点名时间。
+- 托管根里的技能目录是链接（符号链接或 Windows junction）时，`/skillbutler list`、偏好与 `$` 补全照常把它当技能；断链不报错也不入册（ADR-0012）。

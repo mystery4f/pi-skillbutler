@@ -5,7 +5,8 @@
  *
  * @author mystery4f <40482524+mystery4f@users.noreply.github.com>
  */
-import { readdir, readFile } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { readFrontmatter } from "./frontmatter.js";
 
@@ -76,14 +77,31 @@ export async function scanSkills(roots: readonly string[]): Promise<Inventory> {
 async function listDirectories(root: string): Promise<string[] | undefined> {
   try {
     const entries = await readdir(root, { withFileTypes: true });
-    return entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
+    const directories: string[] = [];
+    for (const entry of entries) {
+      if (await isDirectoryEntry(join(root, entry.name), entry)) directories.push(entry.name);
+    }
+    return directories.sort();
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "ENOTDIR") return undefined;
     throw error;
+  }
+}
+
+/**
+ * A real directory, or a link whose target is one (ADR-0012): Node answers
+ * `isDirectory()` from `lstat`, so a symlink or a Windows junction never is one.
+ * A link that does not resolve — dangling, a file, a loop, unreadable — is not a
+ * skill directory.
+ */
+async function isDirectoryEntry(path: string, entry: Dirent): Promise<boolean> {
+  if (entry.isDirectory()) return true;
+  if (!entry.isSymbolicLink()) return false;
+  try {
+    return (await stat(path)).isDirectory();
+  } catch {
+    return false;
   }
 }
 
